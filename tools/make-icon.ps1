@@ -1,4 +1,4 @@
-# Draws the app icon (a hangar arch on a deep-teal squircle)
+﻿# Draws the app icon (a hangar arch on a deep-teal squircle)
 # into a multi-size .ico. Each size is drawn at 4x and downsampled. Run once; the output is committed.
 param([string]$Out = "$PSScriptRoot\..\src\Hangar\Assets\hangar.ico")
 
@@ -11,7 +11,7 @@ function New-Frame([int]$size) {
     $g.SmoothingMode = 'AntiAlias'
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    $m = [single]($s * 0.04); $w = [single]($s - 2 * $m); $d = [single]($s * 0.45)
+    $m = [single]($s * 0.01); $w = [single]($s - 2 * $m); $d = [single]($s * 0.45)
     $sq = New-Object System.Drawing.Drawing2D.GraphicsPath
     $sq.AddArc($m, $m, $d, $d, 180, 90); $sq.AddArc($m + $w - $d, $m, $d, $d, 270, 90)
     $sq.AddArc($m + $w - $d, $m + $w - $d, $d, $d, 0, 90); $sq.AddArc($m, $m + $w - $d, $d, $d, 90, 90)
@@ -19,6 +19,7 @@ function New-Frame([int]$size) {
     $rect = New-Object System.Drawing.RectangleF 0, 0, $s, $s
     $bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush $rect, ([System.Drawing.Color]::FromArgb(255, 18, 64, 66)), ([System.Drawing.Color]::FromArgb(255, 8, 24, 28)), 90
     $g.FillPath($bg, $sq)
+    $g.TranslateTransform([single]($s / 2), [single]($s / 2)); $g.ScaleTransform(1.25, 1.25); $g.TranslateTransform([single](-$s / 2), [single](-$s / 2))
 
     # Arch with a door line; the floor line is the accent.
     $c = [System.Drawing.Color]::FromArgb(255, 236, 244, 242)
