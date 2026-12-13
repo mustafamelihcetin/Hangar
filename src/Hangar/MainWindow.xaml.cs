@@ -37,7 +37,7 @@ public partial class MainWindow : Window
                                "Geride kalan temiz repoları ileri sar. Asla birleştirme yapmaz, yarım işe dokunmaz.");
         Search.SetValue(Control.ToolTipProperty, T("Filter: name or #tag · Enter opens the first in VS Code · Ctrl+Alt+H from anywhere",
                                                    "Süz: ad ya da #etiket · Enter ilkini VS Code'da açar · her yerden Ctrl+Alt+H"));
-        Loaded += async (_, _) => { await Reload(); await FetchAll(onlyStale: true); };
+        Loaded += async (_, _) => { NameClearButton(); await Reload(); await FetchAll(onlyStale: true); };
         Activated += async (_, _) => { if (_all.Count > 0 && !_loading) await Reload(); };
 
         if (_settings.FetchMinutes > 0)
@@ -279,6 +279,7 @@ public partial class MainWindow : Window
     private void OnSearch(object sender, TextChangedEventArgs e)
     {
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NameClearButton(); // the template can rebuild (theme change); keep the name on it
         Render();
     }
 
@@ -359,6 +360,38 @@ public partial class MainWindow : Window
     {
         el.ToolTip = text;
         System.Windows.Automation.AutomationProperties.SetName(el, text);
+    }
+
+    /// <summary>Centres the search box on the window (not on the space left between brand and buttons),
+    /// shrinking it when the window is narrow so it never covers either side.</summary>
+    private void OnTitleSize(object sender, SizeChangedEventArgs e)
+    {
+        var col = TitleBar.ColumnDefinitions[1];
+        double colLeft = TitleBar.ColumnDefinitions[0].ActualWidth, colWidth = col.ActualWidth - 48;
+        if (colWidth <= 0) return;
+        double width = Math.Min(360, colWidth);
+        double centre = ActualWidth / 2 - TitleBar.Margin.Left - colLeft - 24;   // window centre in column coordinates
+        double left = Math.Clamp(centre - width / 2, 0, colWidth - width);
+        SearchBox.Width = width;
+        SearchBox.Margin = new Thickness(24 + left, 0, 0, 0);
+    }
+
+    // The template's clear (×) button has no name of its own; give it one for screen readers.
+    private void NameClearButton()
+    {
+        Search.ApplyTemplate();
+        foreach (var b in Descendants<Button>(Search))
+            Label(b, T("Clear search", "Aramayı temizle"));
+    }
+
+    private static IEnumerable<T1> Descendants<T1>(DependencyObject root) where T1 : DependencyObject
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (c is T1 t) yield return t;
+            foreach (var d in Descendants<T1>(c)) yield return d;
+        }
     }
 
     // ── Layout: equal columns that fill the width, so the left and right gutters always match ──

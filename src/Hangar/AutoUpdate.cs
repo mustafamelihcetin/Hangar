@@ -48,11 +48,11 @@ static class AutoUpdate
             if (pref.Length > 0 && pref[0].Trim() == "off") return;
             if (pref.Length > 1 && DateTime.TryParse(pref[1], null, System.Globalization.DateTimeStyles.RoundtripKind, out var last)
                 && DateTime.UtcNow - last < TimeSpan.FromHours(20)) return;
-            File.WriteAllText(PrefFile, "on|" + DateTime.UtcNow.ToString("O"));
-
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
             http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Hangar", Current.ToString(3)));
             using var doc = JsonDocument.Parse(await http.GetStringAsync($"https://api.github.com/repos/{Repo}/releases/latest"));
+            // Remember the check only once GitHub answered: offline at startup must not postpone it by a day.
+            File.WriteAllText(PrefFile, "on|" + DateTime.UtcNow.ToString("O"));
             var tag = doc.RootElement.GetProperty("tag_name").GetString()?.TrimStart('v', 'V') ?? "";
             if (!Version.TryParse(tag.Contains('.') ? tag : tag + ".0", out var latest)) return;
             var cur = new Version(Current.Major, Current.Minor, Math.Max(0, Current.Build));
