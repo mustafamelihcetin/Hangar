@@ -29,7 +29,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _settings = HangarSettings.Load(HangarSettings.DefaultPath, Defaults);
-        RefreshButton.ToolTip = T("Refresh (F5)", "Yenile (F5)");
+        Label(RefreshButton, T("Refresh (F5)", "Yenile (F5)"));
+        System.Windows.Automation.AutomationProperties.SetName(Search, T("Search projects", "Projelerde ara"));
         SearchHint.Text = T("Search projects or #tag", "Proje ya da #etiket ara");
         AttentionButton.ToolTip = T("Needs attention: only projects with something to do, most urgent first", "Yalnız işi olan projeler, en acili önce");
         PullButton.ToolTip = T("Fast-forward every clean repo that is behind. Never merges, never touches work in progress.",
@@ -92,6 +93,20 @@ public partial class MainWindow : Window
             ? [.. list.OrderByDescending(c => c.Attention).ThenByDescending(c => c.Activity)]
             : [.. list.OrderByDescending(c => c.Pinned).ThenByDescending(c => c.Activity)];
         Cards.ItemsSource = _shown;
+        int a = _all.Count(c => c.Attention > 0);
+        AttentionCount.Text = a > 0 ? a.ToString() : "";
+        System.Windows.Automation.AutomationProperties.SetName(AttentionButton, T("Needs attention", "Dikkat isteyenler") + (a > 0 ? $" ({a})" : ""));
+        System.Windows.Automation.AutomationProperties.SetName(PullButton, T("Pull", "Çek") + $" ({_all.Count(c => c.Git is { CanFastForward: true })})");
+        bool empty = _shown.Count == 0 && !_loading;
+        Empty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        if (empty)
+        {
+            (EmptyTitle.Text, EmptyHint.Text) = _all.Count == 0
+                ? (T("No projects yet", "Henüz proje yok"), T("Add folders to \"Roots\" in %AppData%\\Hangar\\settings.json.", "%AppData%\\Hangar\\settings.json içindeki \"Roots\" listesine klasör ekle."))
+                : attention
+                    ? (T("All clear", "Her şey yolunda"), T("No project needs attention right now.", "Şu an dikkat isteyen proje yok."))
+                    : (T("No matches", "Eşleşen yok"), T("Try another name, or a tag like #work. Esc clears the search.", "Başka bir ad ya da #iş gibi bir etiket dene. Esc aramayı temizler."));
+        }
 
         int pullable = _all.Count(c => c.Git is { CanFastForward: true });
         PullCount.Text = pullable > 0 ? pullable.ToString() : "";
@@ -335,8 +350,39 @@ public partial class MainWindow : Window
         ((MenuItem)sender).Header = T("Hide from Hangar", "Hangar'da gizle");
     private void OnTagsMenuLoaded(object sender, RoutedEventArgs e) =>
         ((MenuItem)sender).Header = T("Tags…", "Etiketler…");
-    private void OnFolderLoaded(object sender, RoutedEventArgs e) => ((Button)sender).Content = T("Folder", "Klasör");
-    private void OnTermLoaded(object sender, RoutedEventArgs e) => ((Button)sender).Content = "Terminal";
+    private void OnFolderLoaded(object sender, RoutedEventArgs e) => Label((FrameworkElement)sender, T("Open folder", "Klasörü aç"));
+    private void OnTermLoaded(object sender, RoutedEventArgs e) => Label((FrameworkElement)sender, T("Open terminal here", "Burada terminal aç"));
+    private void OnStarLoaded(object sender, RoutedEventArgs e) => Label((FrameworkElement)sender, T("Pin to top", "Üste sabitle"));
+
+    /// <summary>Icon-only controls get a tooltip and a screen-reader name (ISO 9241-171, WCAG 4.1.2).</summary>
+    private static void Label(FrameworkElement el, string text)
+    {
+        el.ToolTip = text;
+        System.Windows.Automation.AutomationProperties.SetName(el, text);
+    }
+
+    // ── Layout: equal columns that fill the width, so the left and right gutters always match ──
+
+    private WrapPanel? _panel;
+    private const double MinCard = 300, Gap = 12;
+
+    private void OnPanelLoaded(object sender, RoutedEventArgs e) { _panel = (WrapPanel)sender; FitColumns(); }
+    // The viewport settles after SizeChanged; measure once layout has caught up.
+    private void OnCardsSize(object sender, SizeChangedEventArgs e) => Dispatcher.BeginInvoke(FitColumns, DispatcherPriority.Loaded);
+
+    private void FitColumns()
+    {
+        if (_panel is null) return;
+        double avail = Scroller.ViewportWidth > 0 ? Scroller.ViewportWidth : Scroller.ActualWidth - 48;
+        if (avail <= 0) return;
+        int cols = Math.Max(1, (int)((avail + Gap) / (MinCard + Gap)));
+        _panel.ItemWidth = Math.Floor((avail + Gap) / cols);
+    }
+
+    private void OnCardMouse(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2) { OpenCode(CardOf(sender).Dir); e.Handled = true; }
+    }
 
     private void OnCode(object sender, RoutedEventArgs e) => OpenCode(CardOf(sender).Dir);
     private static void OpenCode(string dir) => Launch("cmd.exe", $"/c code \"{dir}\"", hidden: true);

@@ -1,6 +1,6 @@
 # Publishes self-contained Hangar (no .NET install needed) and builds the installer.
 # Output: artifacts\Hangar-Setup-<version>.exe
-param([string]$Version = "1.0.3", [string]$Iscc = "")
+param([string]$Version = "1.0.4", [string]$Iscc = "")
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path "$PSScriptRoot\.."
 $pub = Join-Path $root "artifacts\publish"

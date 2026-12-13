@@ -14,17 +14,18 @@
         </Grid.RowDefinitions>
 
         <!-- Title bar: brand on the left, search in the middle, actions before the system buttons. -->
-        <Grid x:Name="TitleBar" Margin="16,0,150,0" Height="32" VerticalAlignment="Top">
+        <Grid x:Name="TitleBar" Margin="16,0,154,0" Height="32" VerticalAlignment="Top">
+            <!-- brand | search (shrinks, max 360, centred) | actions: nothing overlaps at any width -->
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Image Source="Assets/hangar.ico" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="Hangar" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
-            <Grid Grid.Column="1" Width="360" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+            <Grid Grid.Column="1" MaxWidth="360" Margin="24,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
                 <TextBox x:Name="Search" TextChanged="OnSearch" KeyDown="OnSearchKey" Padding="34,4,10,4" MinHeight="0" Height="28" VerticalAlignment="Center" VerticalContentAlignment="Center" />
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Margin="12,0,0,0" IsHitTestVisible="False"
                            Foreground="{DynamicResource TextFillColorTertiaryBrush}" HorizontalAlignment="Left" />
@@ -33,7 +34,10 @@
             </Grid>
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <ToggleButton x:Name="AttentionButton" Checked="OnAttention" Unchecked="OnAttention" Style="{StaticResource TitleToggle}" WindowChrome.IsHitTestVisibleInChrome="True">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" />
+                        <TextBlock x:Name="AttentionCount" Margin="6,0,0,0" VerticalAlignment="Center" FontSize="12" />
+                    </StackPanel>
                 </ToggleButton>
                 <Button x:Name="PullButton" Click="OnPullAll" Style="{StaticResource TitleButton}" WindowChrome.IsHitTestVisibleInChrome="True">
                     <StackPanel Orientation="Horizontal">
@@ -47,72 +51,111 @@
             </StackPanel>
         </Grid>
 
-        <TextBlock x:Name="Summary" Grid.Row="1" Style="{StaticResource Caption}" Margin="28,10,28,14" />
+        <TextBlock x:Name="Summary" Grid.Row="1" Style="{StaticResource Caption}" Margin="24,4,24,12" />
 
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="28,0,14,22">
-            <ItemsControl x:Name="Cards">
+        <!-- Cards fill the width in equal columns (see OnCardsSize) so both gutters stay 24 px. -->
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="24,0,24,24"
+                      SizeChanged="OnCardsSize" Focusable="False">
+            <ItemsControl x:Name="Cards" Margin="0,0,-12,0" KeyboardNavigation.TabNavigation="Continue">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel />
+                        <WrapPanel x:Name="CardPanel" Loaded="OnPanelLoaded" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Width="318" Margin="0,0,14,14" Padding="16,14" CornerRadius="10" BorderThickness="1"
-                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                        <Border Style="{StaticResource Card}" Margin="0,0,12,12" Tag="{Binding}" MouseLeftButtonDown="OnCardMouse"
+                                AutomationProperties.Name="{Binding Name}">
                             <Border.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem Click="OnTags" Tag="{Binding}" Loaded="OnTagsMenuLoaded" />
                                     <MenuItem x:Name="HideItem" Click="OnHide" Tag="{Binding}" Loaded="OnMenuLoaded" />
                                 </ContextMenu>
                             </Border.ContextMenu>
-                            <StackPanel>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <!-- 1 · identity -->
                                 <DockPanel>
                                     <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Star}" IsChecked="{Binding Pinned, Mode=OneWay}"
-                                                  Click="OnPin" Tag="{Binding}" VerticalAlignment="Top" />
+                                                  Click="OnPin" Tag="{Binding}" VerticalAlignment="Top" Loaded="OnStarLoaded" />
                                     <StackPanel>
                                         <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Location}" Style="{StaticResource Caption}" />
+                                        <TextBlock Text="{Binding Location}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </DockPanel>
 
-                                <WrapPanel Margin="0,12,0,0">
+                                <!-- 2 · state: only what differs from "all good" -->
+                                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,0" Height="24" ClipToBounds="True">
                                     <Border Style="{StaticResource Tag}" ToolTip="{Binding StateDetail}">
                                         <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="7" Height="7" Fill="{Binding StateDot}" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding State}" FontSize="12" />
+                                            <Ellipse Width="8" Height="8" Fill="{Binding StateDot}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding State}" FontSize="12" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource Tag}" Visibility="{Binding BranchVisible}">
-                                        <TextBlock Text="{Binding Branch}" FontSize="12" FontFamily="Cascadia Mono, Consolas" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xF003;" FontSize="11" Margin="0,0,4,0"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="{Binding Branch}" FontSize="12" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" />
+                                        </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource Tag}" Visibility="{Binding SyncVisible}" ToolTip="{Binding SyncDetail}">
-                                        <TextBlock Text="{Binding Sync}" FontSize="12" Opacity="{Binding SyncOpacity}" />
+                                        <TextBlock Text="{Binding Sync}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding SyncBrush}"
+                                                   Opacity="{Binding SyncOpacity}" VerticalAlignment="Center" />
                                     </Border>
                                     <Border Style="{StaticResource Tag}" Visibility="{Binding StashVisible}">
-                                        <TextBlock Text="{Binding Stash}" FontSize="12" />
+                                        <TextBlock Text="{Binding Stash}" FontSize="12" VerticalAlignment="Center" />
                                     </Border>
                                     <Border Style="{StaticResource Tag}" Visibility="{Binding GoneVisible}">
-                                        <TextBlock Text="{Binding GoneText}" FontSize="12" Foreground="#E09B2D" />
+                                        <TextBlock Text="{Binding GoneText}" FontSize="12" Foreground="{DynamicResource SystemFillColorCautionBrush}" VerticalAlignment="Center" />
                                     </Border>
-                                </WrapPanel>
-
-                                <TextBlock Text="{Binding LastLine}" Style="{StaticResource Caption}" Margin="0,10,0,0" ToolTip="{Binding LastLine}" />
-                                <TextBlock Text="{Binding BackupLine}" Style="{StaticResource Caption}" Foreground="{Binding BackupBrush}" Visibility="{Binding BackupVisible}" Margin="0,2,0,0" />
-                                <TextBlock Text="{Binding TagLine}" Style="{StaticResource Caption}" Visibility="{Binding TagsVisible}" Margin="0,2,0,0"
-                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-
-                                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                                    <Button Style="{StaticResource Action}" Content="VS Code" Click="OnCode" Tag="{Binding}" />
-                                    <Button Style="{StaticResource Action}" x:Name="FolderBtn" Click="OnFolder" Tag="{Binding}" Loaded="OnFolderLoaded" />
-                                    <Button Style="{StaticResource Action}" x:Name="TermBtn" Click="OnTerminal" Tag="{Binding}" Loaded="OnTermLoaded" />
                                 </StackPanel>
-                            </StackPanel>
+
+                                <!-- 3 · what happened last: subject, then when (never truncated away) -->
+                                <TextBlock Grid.Row="2" Text="{Binding Message}" Margin="0,12,0,0" FontSize="13"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}" />
+                                <TextBlock Grid.Row="3" Style="{StaticResource Caption}" Margin="0,4,0,0">
+                                    <Run Text="{Binding When, Mode=OneWay}" /><Run Text="{Binding BackupSep, Mode=OneWay}" /><Run
+                                         Text="{Binding BackupLine, Mode=OneWay}" Foreground="{Binding BackupBrush, Mode=OneWay}" /><Run
+                                         Text="{Binding TagSep, Mode=OneWay}" /><Run Text="{Binding TagLine, Mode=OneWay}"
+                                         Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                </TextBlock>
+
+                                <!-- 4 · actions: one primary, two quiet icons -->
+                                <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,16,0,0">
+                                    <Button Style="{StaticResource Action}" Click="OnCode" Tag="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE943;" FontSize="12" Margin="0,0,8,0" />
+                                            <TextBlock Text="VS Code" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource IconAction}" Click="OnFolder" Tag="{Binding}" Loaded="OnFolderLoaded">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="14" />
+                                    </Button>
+                                    <Button Style="{StaticResource IconAction}" Click="OnTerminal" Tag="{Binding}" Loaded="OnTermLoaded">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE756;" FontSize="14" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>
+
+        <!-- Empty state: say why nothing shows and what to do. -->
+        <StackPanel x:Name="Empty" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Margin="24">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="32" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+            <TextBlock x:Name="EmptyTitle" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,0" />
+            <TextBlock x:Name="EmptyHint" Style="{StaticResource Caption}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" MaxWidth="360" TextTrimming="None" />
+        </StackPanel>
     </Grid>
 </Window>

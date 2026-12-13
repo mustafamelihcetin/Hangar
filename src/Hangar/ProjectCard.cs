@@ -45,7 +45,7 @@ public sealed class ProjectCard
     {
         null => "",
         { HasRemote: false } => T("local only", "yalnız yerel"),
-        { Ahead: 0, Behind: 0 } => T("in sync", "eşit"),
+        { Ahead: 0, Behind: 0 } => "", // in sync is the normal case: say nothing (calm by default)
         var g => $"{(g.Ahead > 0 ? $"↑{g.Ahead} " : "")}{(g.Behind > 0 ? $"↓{g.Behind}" : "")}".Trim(),
     };
     public string StateDetail => Git is { Changed: > 0 } g
@@ -59,6 +59,8 @@ public sealed class ProjectCard
         { LastFetch: { } f } => T($"Checked with remote {AgoText(f)}", $"Uzakla karşılaştırma: {AgoText(f)}"),
         _ => T("Never fetched: these numbers may be out of date", "Hiç fetch edilmedi: sayılar eski olabilir"),
     };
+    /// <summary>Behind is the one sync state that asks for action; it gets the caution colour.</summary>
+    public Brush SyncBrush => Git is { Behind: > 0 } ? Caution : Primary;
     public double SyncOpacity => Issues.Contains(Issue.FetchStale) ? 0.55 : 1;
 
     public string Stash => Git is { Stashes: > 0 } g ? $"stash {g.Stashes}" : "";
@@ -69,27 +71,37 @@ public sealed class ProjectCard
     public string TagLine => string.Join("  ", Tags.Select(t => "#" + t));
     public Visibility TagsVisible => Tags.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-    public Brush BackupBrush => Issues.Contains(Issue.BackupStale) ? Amber : Neutral;
+    public Brush BackupBrush => Issues.Contains(Issue.BackupStale) ? Caution : Neutral;
 
     public Visibility SyncVisible => Sync.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-    public string LastLine => Git?.LastMessage is { } m && Git.LastCommit is { } c
-        ? $"{m}  ·  {Ago.Format(c, DateTimeOffset.Now)}"
+    /// <summary>Last commit subject, or where there is no git, nothing (the time line says when it was edited).</summary>
+    public string Message => Git?.LastMessage ?? T("No commits", "Commit yok");
+
+    /// <summary>When something last happened, kept on its own line so truncation never hides it.</summary>
+    public string When => Git?.LastCommit is { } c
+        ? Ago.Format(c, DateTimeOffset.Now)
         : T($"Edited {AgoText(LastTouched)}", $"Düzenlendi: {AgoText(LastTouched)}");
 
     public string BackupLine => LastBackup is { } b
-        ? (Issues.Contains(Issue.BackupStale) ? "⚠ " : "") + T($"Backup {AgoText(b)}", $"Yedek: {AgoText(b)}")
+        ? T($"backup {AgoText(b)}", $"yedek {AgoText(b)}")
         : "";
+    public string BackupSep => BackupLine.Length > 0 ? "  ·  " : "";
+    public string TagSep => Tags.Count > 0 ? "  ·  " : "";
     public Visibility BackupVisible => BackupLine.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
     /// <summary>The newest moment anything happened here — for sorting.</summary>
     public DateTime Activity => Git?.LastCommit?.LocalDateTime is { } c && c > LastTouched ? c : LastTouched;
 
-    private static readonly Brush Green = Frozen(0x3F, 0xB9, 0x50);
-    private static readonly Brush Amber = Frozen(0xE0, 0x9B, 0x2D);
-    private static readonly Brush Gray = Frozen(0x8A, 0x8A, 0x8A);
-    private static readonly Brush Red = Frozen(0xE0, 0x4F, 0x4F);
-    private static Brush Neutral => (Brush)Application.Current.FindResource("TextFillColorSecondaryBrush");
+    // Theme brushes: Fluent ships light and dark variants tuned for contrast (WCAG 1.4.3 on both themes).
+    private static Brush Theme(string key, Brush fallback) => Application.Current.TryFindResource(key) as Brush ?? fallback;
+    private static Brush Green => Theme("SystemFillColorSuccessBrush", Frozen(0x3F, 0xB9, 0x50));
+    private static Brush Amber => Theme("SystemFillColorCautionBrush", Frozen(0xE0, 0x9B, 0x2D));
+    private static Brush Red => Theme("SystemFillColorCriticalBrush", Frozen(0xE0, 0x4F, 0x4F));
+    private static Brush Gray => Theme("TextFillColorTertiaryBrush", Frozen(0x8A, 0x8A, 0x8A));
+    private static Brush Caution => Amber;
+    private static Brush Neutral => Theme("TextFillColorSecondaryBrush", Gray);
+    private static Brush Primary => Theme("TextFillColorPrimaryBrush", Gray);
     private static Brush Frozen(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
 
     public static ProjectCard Load(string dir, HangarSettings s, IReadOnlyDictionary<string, DateTime> backups)
