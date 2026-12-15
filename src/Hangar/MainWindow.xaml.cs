@@ -157,7 +157,7 @@ public partial class MainWindow : Window
         _notice = T($"{done} pulled", $"{done} güncellendi") + (failed.Count > 0 ? T($", {failed.Count} skipped", $", {failed.Count} atlandı") : "");
         foreach (var c in targets) await ReloadCard(c.Dir);
         if (failed.Count > 0)
-            MessageBox.Show(string.Join("\n", failed), T("Skipped — left untouched", "Atlananlar — dokunulmadı"));
+            Dialog.Show(this, string.Join("\n", failed), T("Skipped — left untouched", "Atlananlar — dokunulmadı"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     // ── Live: a card updates within a second of a save, a commit or a checkout ──
@@ -432,7 +432,7 @@ public partial class MainWindow : Window
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            MessageBox.Show(ex.Message, "Hangar");
+            Dialog.Show(ex.Message, T("Couldn't open it", "Açılamadı"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 }
