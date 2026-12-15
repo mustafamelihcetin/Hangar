@@ -2,7 +2,7 @@
 ; Installs just for the current user, no admin prompt.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.5"
+  #define AppVersion "1.0.6"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"
