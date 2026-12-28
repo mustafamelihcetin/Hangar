@@ -10,5 +10,6 @@ public partial class App : Application
         if (Environment.GetEnvironmentVariable("HANGAR_THEME") is "Light" or "Dark")
             ThemeMode = new ThemeMode(Environment.GetEnvironmentVariable("HANGAR_THEME")!);
         base.OnStartup(e);
+        BrandAccent.Follow(this);
     }
 }
